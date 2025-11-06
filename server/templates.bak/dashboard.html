@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Secure IoT Dashboard</title>
+  <meta charset="UTF-8">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      text-align: center;
+      background-image: url('/static/thermometer.jpg');
+      background-size: cover;           
+      background-position: center;      
+      background-repeat: no-repeat;     
+      background-attachment: fixed;     
+      background-color: #f4f7fc;        
+      margin: 0;
+      padding: 0;
+      min-height: 100vh;                
+    }
+    h2 {
+      background-color: #ab7049;
+      color: white;
+      padding: 15px;
+      margin: 0 0 20px 0;
+    }
+    #logoutBtn {
+        position: fixed;
+        top: 10px;
+        right: 20px;
+        background-color: #ffffff;
+        color: rgb(0, 0, 0);
+        border: none;
+        padding: 8px 16px;
+        cursor: pointer;
+        border-radius: 5px;
+    }
+    #logoutBtn:hover {
+        background-color: #db854b;
+    }
+
+    canvas {
+      background: rgba(255, 255, 255, 0.9); 
+      box-shadow: 0 0 10px rgba(0,0,0,0.2);
+      border-radius: 8px;
+      margin-bottom: 20px;
+    }
+    input, select, button {
+      padding: 8px;
+      margin: 5px;
+      border-radius: 5px;
+      border: 1px solid #ccc;
+    }
+    #searchBtn {
+      background-color: #ab7049;
+      color: white;
+      border: none;
+      cursor: pointer;
+    }
+    #searchBtn:hover {
+      background-color: #db854b;
+    }
+    ul {
+      list-style-type: none;
+      padding: 0;
+    }
+    li {
+      background-color: rgba(255, 255, 255, 0.9); 
+      border: 1px solid #ddd;
+      padding: 8px;
+      width: 40%;
+      margin: 5px auto;
+      border-radius: 5px;
+    }
+  </style>
+</head>
+
+<body>
+  <h2>Welcome to the Secure IoT Dashboard</h2>
+  <button id="logoutBtn" onclick="logout()">Logout</button>
+
+  <div style="width: 80%; margin: 0 auto;">
+    <canvas id="tempChart" width="600" height="300"></canvas>
+  </div>
+
+  <h3>Search Temperature Records</h3>
+  <input type="number" id="threshold" placeholder="Enter threshold">
+  <select id="condition">
+    <option value="above">Above</option>
+    <option value="below">Below</option>
+  </select>
+  <button id="searchBtn" onclick="search()">Search</button>
+
+  <ul id="results"></ul>
+
+  <script>
+    const ctx = document.getElementById('tempChart').getContext('2d');
+    const tempChart = new Chart(ctx, {
+      type: 'line',
+      data: {
+        labels: [],
+        datasets: [
+          {
+            label: 'Temperature (°C)',
+            data: [],
+            borderColor: 'red',
+            fill: false,
+            tension: 0.1
+          },
+          {
+            label: 'Humidity (%)',
+            data: [],
+            borderColor: 'blue',
+            fill: false,
+            tension: 0.1
+          }
+        ]
+      },
+      options: {
+        responsive: true,
+        scales: {
+          y: {
+            beginAtZero: true
+          }
+        }
+      }
+    });
+
+    // Fetch and update data every 5 seconds
+    async function fetchData() {
+      try {
+        const res = await fetch('/data');
+        const data = await res.json();
+        const labels = data.map(d => d.time).reverse();
+        const temps = data.map(d => parseFloat(d.temp)).reverse();
+        const hums = data.map(d => parseFloat(d.hum)).reverse();
+
+        tempChart.data.labels = labels;
+        tempChart.data.datasets[0].data = temps;
+        tempChart.data.datasets[1].data = hums;
+        tempChart.update();
+      } catch (err) {
+        console.error('Error fetching data:', err);
+      }
+    }
+
+    fetchData();
+    setInterval(fetchData, 5000);
+
+    function logout() {
+      window.location.href = "/logout";
+    }
+
+    async function search() {
+      const threshold = document.getElementById('threshold').value;
+      const condition = document.getElementById('condition').value;
+      const res = await fetch(`/search?threshold=${threshold}&condition=${condition}`);
+      const data = await res.json();
+      const list = document.getElementById('results');
+      list.innerHTML = '';
+
+      if (data.length === 0) {
+        list.innerHTML = '<li>No results found.</li>';
+        return;
+      }
+
+      data.forEach(item => {
+        const li = document.createElement('li');
+        li.textContent = `Temp: ${item.temp}°C at ${item.time}`;
+        list.appendChild(li);
+      });
+    }
+  </script>
+</body>
+</html>
